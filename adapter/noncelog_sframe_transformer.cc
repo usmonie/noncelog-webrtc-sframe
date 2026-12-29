@@ -1,15 +1,12 @@
 #include "noncelog_sframe_transformer.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cstring>
 #include <span>
 
 #include "api/make_ref_counted.h"
-
-#if defined(__APPLE__) || defined(__linux__) || defined(__ANDROID__)
-#include <strings.h>
-#endif
 
 namespace noncelog::webrtc_sframe {
 namespace {
@@ -21,16 +18,11 @@ inline void SecureZero(void* ptr, size_t len) noexcept {
   if (ptr == nullptr || len == 0) {
     return;
   }
-#if defined(__STDC_LIB_EXT1__)
-  memset_s(ptr, len, 0, len);
-#elif defined(__GLIBC__) || defined(__ANDROID__) || defined(__FreeBSD__)
-  explicit_bzero(ptr, len);
-#else
   volatile uint8_t* p = static_cast<volatile uint8_t*>(ptr);
   for (size_t i = 0; i < len; ++i) {
     p[i] = 0;
   }
-#endif
+  std::atomic_signal_fence(std::memory_order_seq_cst);
 }
 
 uint8_t ResolveCodec(const std::string& mime_type, MediaKind media_kind) {

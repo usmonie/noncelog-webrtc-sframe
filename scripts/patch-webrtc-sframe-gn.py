@@ -71,6 +71,13 @@ def patch_android_gn(path: pathlib.Path) -> None:
         count=1,
         label="sdk/android/BUILD.gn peerconnection_jni",
     )
+    text = insert_after(
+        text,
+        '      "../../api/crypto:options",',
+        '      "../../api/crypto:noncelog_sframe_transformer",  # NONCELOG-SFRAME',
+        count=1,
+        label="sdk/android/BUILD.gn peerconnection_jni deps",
+    )
     path.write_text(text, encoding="utf-8")
 
 
@@ -83,6 +90,13 @@ def patch_objc_gn(path: pathlib.Path) -> None:
         '        "objc/api/peerconnection/RTCNoncelogSFrameBridge.mm",  # NONCELOG-SFRAME',
         count=1,
         label="sdk/BUILD.gn peerconnectionfactory_base_objc",
+    )
+    text = insert_after(
+        text,
+        '        "../api/crypto:frame_decryptor_interface",',
+        '        "../api/crypto:noncelog_sframe_transformer",  # NONCELOG-SFRAME',
+        count=1,
+        label="sdk/BUILD.gn peerconnectionfactory_base_objc deps",
     )
     header_anchor = '          "objc/api/peerconnection/RTCEncryptionManager.h",  # STREAM-CUSTOM'
     header_line = '          "objc/api/peerconnection/RTCNoncelogSFrameBridge.h",  # NONCELOG-SFRAME'
