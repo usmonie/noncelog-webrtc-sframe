@@ -39,7 +39,12 @@ jobs:
       WEBRTC_BUILD_DIR: /tmp/noncelog-webrtc
       GN_ARGS: "symbol_level=0"
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256 compatible)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git clone --depth=1 --branch "${GITHUB_REF_NAME:-main}" \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
       - name: Free runner disk space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
@@ -68,7 +73,12 @@ jobs:
       WEBRTC_BUILD_DIR: /tmp/noncelog-webrtc
       GN_ARGS: "symbol_level=0"
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256 compatible)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git clone --depth=1 --branch "${GITHUB_REF_NAME:-main}" \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
       - name: Build and verify iOS XCFramework
         run: ./scripts/build-webrtc-sframe.sh --build-ios
       - uses: actions/upload-artifact@v4
