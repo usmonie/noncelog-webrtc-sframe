@@ -1,0 +1,110 @@
+name: Build Noncelog WebRTC SFrame
+
+on:
+  workflow_dispatch:
+    inputs:
+      webrtc_tag:
+        description: Pinned GetStream/webrtc release tag
+        required: true
+        default: "156.0.10"
+      build_android:
+        description: Build Android AAR
+        type: boolean
+        default: true
+      build_ios:
+        description: Build iOS XCFramework
+        type: boolean
+        default: true
+      android_arch:
+        description: Optional single Android ABI (e.g. arm64-v8a); empty = full release ABIs
+        required: false
+        default: ""
+      publish_release:
+        description: Publish artifacts to GitHub Release webrtc-sframe-<webrtc_tag>
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    if: ${{ inputs.build_android == true || github.event_name != 'workflow_dispatch' }}
+    name: Android AAR (${{ inputs.webrtc_tag || '156.0.10' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      WEBRTC_TAG: ${{ inputs.webrtc_tag || '156.0.10' }}
+      ANDROID_ARCH: ${{ inputs.android_arch || '' }}
+      WEBRTC_BUILD_DIR: /tmp/noncelog-webrtc
+      GN_ARGS: "symbol_level=0"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3 git curl unzip zip openjdk-17-jdk-headless binutils rsync lsb-release pkg-config xz-utils
+      - name: Build and verify Android AAR
+        run: ./scripts/build-webrtc-sframe.sh --build-android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libwebrtc-noncelog-sframe-android-${{ env.WEBRTC_TAG }}
+          path: |
+            dist/libwebrtc-noncelog-sframe-${{ env.WEBRTC_TAG }}.aar
+            dist/libwebrtc-noncelog-sframe-${{ env.WEBRTC_TAG }}.aar.sha256
+          if-no-files-found: error
+
+  build-ios:
+    if: ${{ inputs.build_ios == true || github.event_name != 'workflow_dispatch' }}
+    name: iOS XCFramework (${{ inputs.webrtc_tag || '156.0.10' }})
+    runs-on: macos-15
+    timeout-minutes: 180
+    env:
+      WEBRTC_TAG: ${{ inputs.webrtc_tag || '156.0.10' }}
+      WEBRTC_BUILD_DIR: /tmp/noncelog-webrtc
+      GN_ARGS: "symbol_level=0"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify iOS XCFramework
+        run: ./scripts/build-webrtc-sframe.sh --build-ios
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libwebrtc-noncelog-sframe-ios-${{ env.WEBRTC_TAG }}
+          path: |
+            dist/WebRTC-noncelog-sframe-${{ env.WEBRTC_TAG }}.xcframework.zip
+            dist/WebRTC-noncelog-sframe-${{ env.WEBRTC_TAG }}.xcframework.zip.sha256
+          if-no-files-found: error
+
+  publish-release:
+    if: ${{ always() && (inputs.publish_release == true) && (needs.build-android.result == 'success' || needs.build-ios.result == 'success') }}
+    name: Publish GitHub Release
+    needs: [build-android, build-ios]
+    runs-on: ubuntu-latest
+    env:
+      WEBRTC_TAG: ${{ inputs.webrtc_tag || '156.0.10' }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Verify SHA-256 checksums
+        working-directory: artifacts
+        run: |
+          for f in *.sha256; do
+            sha256sum -c "$f"
+          done
+      - name: Create or update GitHub Release
+        run: |
+          TAG="webrtc-sframe-${WEBRTC_TAG}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --clobber
+          else
+            gh release create "$TAG" artifacts/* \
+              --title "Noncelog WebRTC SFrame ${WEBRTC_TAG}" \
+              --notes "Pinned GetStream/webrtc@${WEBRTC_TAG} built with crypto-free NoncelogSFrameTransformer (ABI v1)."
+          fi
