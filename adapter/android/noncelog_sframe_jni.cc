@@ -104,23 +104,17 @@ JNIEXPORT void JNICALL
 Java_org_webrtc_NoncelogSFrameBridge_nativeDetachSender(
     JNIEnv* /*env*/,
     jclass /*clazz*/,
-    jlong native_sender) {
-  auto* sender = reinterpret_cast<webrtc::RtpSenderInterface*>(native_sender);
-  if (sender != nullptr) {
-    sender->SetFrameTransformer(nullptr);
-  }
+    jlong /*native_sender*/) {
+  // Intentional no-op: WebRTC 156 dereferences null in ChannelSendFrameTransformerDelegate::Init()
+  // on SetFrameTransformer(nullptr) and detaching to null would expose plaintext frames on teardown.
 }
 
 JNIEXPORT void JNICALL
 Java_org_webrtc_NoncelogSFrameBridge_nativeDetachReceiver(
     JNIEnv* /*env*/,
     jclass /*clazz*/,
-    jlong native_receiver) {
-  auto* receiver =
-      reinterpret_cast<webrtc::RtpReceiverInterface*>(native_receiver);
-  if (receiver != nullptr) {
-    receiver->SetFrameTransformer(nullptr);
-  }
+    jlong /*native_receiver*/) {
+  // Intentional no-op: keep fail-closed transformer attached until PeerConnection disposal drops ref.
 }
 
 JNIEXPORT void JNICALL

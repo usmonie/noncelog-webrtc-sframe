@@ -126,33 +126,14 @@ std::string NSStringToStdString(NSString *value) {
 }
 
 + (void)detachSender:(RTC_OBJC_TYPE(RTCRtpSender) *)sender {
-  if (sender == nil || sender.nativeRtpSender == nullptr) {
-    return;
-  }
-  auto nativeSender = sender.nativeRtpSender;
-  webrtc::Thread *signaling = sender.factory.signalingThread;
-  if (signaling != nullptr && !signaling->IsCurrent()) {
-    signaling->BlockingCall([nativeSender]() {
-      nativeSender->SetFrameTransformer(nullptr);
-    });
-  } else {
-    nativeSender->SetFrameTransformer(nullptr);
-  }
+  (void)sender;
+  // Intentional no-op: WebRTC 156 dereferences null on SetFrameTransformer(nullptr) and detaching
+  // to null would expose plaintext frames during teardown. Transformer drops on PeerConnection close.
 }
 
 + (void)detachReceiver:(RTC_OBJC_TYPE(RTCRtpReceiver) *)receiver {
-  if (receiver == nil || receiver.nativeRtpReceiver == nullptr) {
-    return;
-  }
-  auto nativeReceiver = receiver.nativeRtpReceiver;
-  webrtc::Thread *signaling = receiver.factory.signalingThread;
-  if (signaling != nullptr && !signaling->IsCurrent()) {
-    signaling->BlockingCall([nativeReceiver]() {
-      nativeReceiver->SetFrameTransformer(nullptr);
-    });
-  } else {
-    nativeReceiver->SetFrameTransformer(nullptr);
-  }
+  (void)receiver;
+  // Intentional no-op: keep fail-closed transformer attached until PeerConnection disposal drops ref.
 }
 
 @end

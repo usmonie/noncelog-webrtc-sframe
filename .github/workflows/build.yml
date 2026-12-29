@@ -97,6 +97,7 @@ jobs:
     env:
       WEBRTC_TAG: ${{ inputs.webrtc_tag || '156.0.10' }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -111,10 +112,12 @@ jobs:
       - name: Create or update GitHub Release
         run: |
           TAG="webrtc-sframe-${WEBRTC_TAG}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" artifacts/* --clobber
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --clobber --repo "$GITHUB_REPOSITORY"
           else
             gh release create "$TAG" artifacts/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "${GITHUB_REF_NAME:-main}" \
               --title "Noncelog WebRTC SFrame ${WEBRTC_TAG}" \
               --notes "Pinned GetStream/webrtc@${WEBRTC_TAG} built with crypto-free NoncelogSFrameTransformer (ABI v1)."
           fi
